@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘도 열심히 해보자!</title>
+<style>
+:root{--navy:#102c59;--blue:#2367b2;--sky:#9edcff;--pale:#eaf7ff;--ink:#16365f}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#b9e6ff;color:var(--ink)}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:rgba(238,249,255,.94);border:2px solid #8bc8ef;border-radius:16px;box-shadow:0 6px 20px #12345a22}
+#topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+#stats{padding:10px 13px;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.stat{min-width:90px}.meter{height:7px;background:#d0e5f5;border-radius:8px;overflow:hidden;margin-top:4px}.fill{height:100%;background:#2684d8;width:70%}
+#brand{padding:10px 16px;font-weight:900;color:#fff;background:var(--navy);border-radius:14px;letter-spacing:.3px}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 16px;font-weight:700;min-width:260px;text-align:center}
+#mini{position:absolute;right:14px;bottom:16px;padding:10px 13px;font-size:12px;line-height:1.6}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 1px 5px #123;font-size:22px}
+#overlay{position:fixed;inset:0;background:linear-gradient(135deg,rgba(8,31,68,.88),rgba(31,100,164,.82));display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+.dialog{width:min(720px,96vw);max-height:92vh;overflow:auto;background:#f3fbff;border:3px solid #9bd8ff;border-radius:24px;padding:24px;box-shadow:0 18px 60px #061b3c77}
+h1{margin:0 0 8px;color:#12345e;font-size:clamp(26px,5vw,42px)}h2{margin:0 0 10px;color:#164578}p{line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:18px 0}
+.card{background:white;border:2px solid #c4e6fb;border-radius:16px;padding:15px;text-align:left;cursor:pointer;color:#173b67}
+.card:hover,.card.selected{border-color:#2684d8;background:#e5f5ff;transform:translateY(-2px)}
+.card b{font-size:17px}.emoji{font-size:32px;display:block;margin-bottom:8px}
+button{border:0;border-radius:12px;background:#1e66ae;color:white;font-weight:800;padding:11px 17px;cursor:pointer;font-size:14px}
+button.secondary{background:#dceefa;color:#174574}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.muted{color:#55718e;font-size:13px}
+#taskText{font-size:19px;font-weight:900;margin:8px 0 14px}
+#taskBox{background:#fff;border:2px solid #b8def7;border-radius:16px;padding:18px;margin:12px 0}
+.choices{display:flex;gap:9px;flex-wrap:wrap}.choices button{flex:1;min-width:120px}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#102c59;color:white;border-radius:14px;padding:12px 18px;z-index:10;display:none;font-weight:800;box-shadow:0 6px 20px #1235}
+kbd{background:#e4f2fb;border:1px solid #b3d4eb;border-radius:5px;padding:2px 5px;color:#173b67}
+#progress{height:10px;background:#d6e9f7;border-radius:8px;overflow:hidden;margin:12px 0}#progress>div{height:100%;background:#2684d8;width:0}
+@media(max-width:600px){#stats{gap:7px;font-size:11px}.stat{min-width:75px}#mini{display:none}.dialog{padding:17px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="topbar"><div id="stats" class="panel">
+  <div class="stat">❤️ 생명수 <span id="life">5</span>/5</div>
+  <div class="stat">💪 체력 <span id="staminaN">100</span><div class="meter"><div id="stamina" class="fill"></div></div></div>
+  <div class="stat">⚡ 에너지 <span id="energyN">100</span><div class="meter"><div id="energy" class="fill"></div></div></div>
+  <div class="stat">😊 컨디션 <span id="moodN">100</span><div class="meter"><div id="mood" class="fill"></div></div></div>
+  <div class="stat">⭐ Lv.<span id="level">1</span> · XP <span id="xp">0</span></div>
+  <div class="stat">🏅 점수 <span id="score">0</span></div>
+ </div><div id="brand">오늘도 열심히 해보자!</div></div>
+ <div id="cross">＋</div>
+ <div id="hint" class="panel">WASD 이동 · 마우스 시점 · E 상호작용</div>
+ <div id="mini" class="panel">이동 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><br>상호작용 <kbd>E</kbd> · 점프 <kbd>Space</kbd><br>마우스 클릭: 시점 고정</div>
+</div>
+<div id="overlay"><div class="dialog" id="dialog">
+ <h1>오늘도 열심히 해보자!</h1><p>나만의 하루를 시작해 보세요. 회사원이 되어 업무를 하거나, 아르바이트를 하며 경험치와 점수를 모을 수 있어요.</p>
+ <h2>어디에서 일할까요?</h2><div class="cards">
+  <div class="card selected" data-job="office"><span class="emoji">🏢</span><b>파란하늘 주식회사</b><p class="muted">신입사원 · 사원증 · 책상 업무 · 결재</p></div>
+  <div class="card" data-job="cafe"><span class="emoji">☕</span><b>구름 카페</b><p class="muted">음료 제조 · 손님 응대</p></div>
+  <div class="card" data-job="store"><span class="emoji">🛒</span><b>동글 마트</b><p class="muted">상품 계산 · 진상 손님 대처</p></div>
+ </div>
+ <div class="row"><button id="start">출근하기 ▶</button><span class="muted">PC 권장 · 브라우저에서 바로 실행</span></div>
+ <p class="muted">조작: WASD로 이동하고 마우스로 주변을 둘러보세요. 가까이 다가가면 화면 아래에 상호작용 안내가 나타납니다.</p>
+</div></div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd9fa);scene.fog=new THREE.Fog(0x9bd9fa,22,62);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe5f7ff,0x46668c,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const M={floor:mat(0xd8efff),wall:mat(0xb8e2fa),navy:mat(0x173b70),blue:mat(0x367fca),sky:mat(0x8ed2f4),white:mat(0xf6fbff),wood:mat(0xb6d4e5),green:mat(0x77c9ae),pink:mat(0xf5a9c7),yellow:mat(0xffd77a),dark:mat(0x243b57)};
+function box(x,y,z,sx,sy,sz,m){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function cyl(x,y,z,r,h,m){let o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
+function textSprite(txt,x,y,z,color='#173b67'){let c=document.createElement('canvas');c.width=512;c.height=128;let ctx=c.getContext('2d');ctx.fillStyle='rgba(240,250,255,.92)';ctx.roundRect(4,4,504,120,22);ctx.fill();ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(txt,256,80);let t=new THREE.CanvasTexture(c);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.position.set(x,y,z);s.scale.set(4,1,1);scene.add(s);return s}
+let player,job='office',objects=[],targets=[],yaw=0,pitch=0,locked=false,started=false,taskOpen=false,score=0,xp=0,level=1,stats={stamina:100,energy:100,mood:100,life:5},deskDone=0,printed=false,near=null,clock=0;
+const keys={};const clamp=(v)=>Math.max(0,Math.min(100,v));
+function clearWorld(){for(const o of objects)scene.remove(o);objects=[];targets=[]}
+function addObj(o){objects.push(o);return o}
+function target(name,pos,fn){targets.push({name,pos,fn})}
+function baseRoom(title){
+ clearWorld();scene.background=new THREE.Color(0x9bd9fa);scene.fog=new THREE.Fog(0x9bd9fa,22,62);
+ addObj(box(0,-.25,0,34,.5,34,M.floor));
+ addObj(box(0,5,-17,34,10,.5,M.wall));addObj(box(-17,5,0,.5,10,34,M.wall));addObj(box(17,5,0,.5,10,34,M.wall));
+ // windows
+ for(let x=-12;x<=12;x+=6){addObj(box(x,3.5,-16.72,3.8,2.6,.08,M.sky));addObj(box(x,3.5,-16.6,.09,2.8,.12,M.white))}
+ addObj(box(0,8,-3,12,.18,5,M.white));textSprite(title,0,6.3,-16.4);
+ // ceiling lights
+ for(let x=-10;x<=10;x+=10)for(let z=-8;z<=8;z+=8){addObj(box(x,9,z,2,.12,1,M.white))}
+}
+function makePerson(x,z,shirt=M.blue){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),shirt);body.position.y=1.15;body.castShadow=true;g.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),mat(0xffd7b7));head.position.y=1.95;head.castShadow=true;g.add(head);let hair=new THREE.Mesh(new THREE.SphereGeometry(.35,12,8,0,Math.PI*2,0,Math.PI/2),M.dark);hair.position.y=2.1;g.add(hair);g.position.set(x,0,z);scene.add(g);return g}
+function makeDesk(x,z){addObj(box(x,.7,z,3,.22,1.5,M.wood));addObj(box(x-1.15,.35,z, .16,.7,.16,M.navy));addObj(box(x+1.15,.35,z,.16,.7,.16,M.navy));addObj(box(x,.7,z-.4,1.15,.85,.08,M.navy));addObj(box(x,.95,z-.32,.9,.55,.06,M.sky));addObj(box(x,.84,z+.2,.55,.05,.38,M.white));}
+function setupOffice(){
+ baseRoom('파란하늘 주식회사 · 사무실');
+ // desks
+ for(let z=-8;z<=6;z+=7)for(let x=-9;x<=9;x+=6)makeDesk(x,z);
+ // reception
+ addObj(box(-12,.7,10,5,1.3,1.5,M.blue));textSprite('인사팀',-12,2,10);
+ // printer
+ addObj(box(11,.7,-8,2,1.4,1.5,M.white));addObj(box(11,1.43,-8,1.3,.08,.9,M.navy));textSprite('프린터',11,2.4,-8);
+ target('프린터',new THREE.Vector3(11,0,-8),()=>printer());
+ // boss
+ let boss=makePerson(12,4,M.pink);textSprite('팀장님',12,2.7,4);target('팀장님',new THREE.Vector3(12,0,4),()=>bossTalk());
+ // elevator
+ addObj(box(-13,2,-7,3,4,.35,M.navy));addObj(box(-13,2,-6.78,2.7,3.8,.08,M.sky));textSprite('엘리베이터',-13,4.5,-7);
+ target('엘리베이터',new THREE.Vector3(-13,0,-7),()=>toast('띵동! 엘리베이터를 이용했습니다. 다른 층으로 이동했어요.'));
+ // desk target
+ target('내 책상',new THREE.Vector3(0,0,0),()=>deskTask());
+ for(let i=0;i<4;i++){let p=makePerson(-8+i*5,-12,M.green);p.scale.set(.8,.9,.8)}
+}
+function setupCafe(){
+ baseRoom('구름 카페 · 아르바이트');addObj(box(0,.7,-10,13,1.4,2,M.wood));textSprite('주문 카운터',0,2,-10);
+ for(let x=-10;x<=10;x+=5){cyl(x,.5,5,1.2,.12,M.wood);for(let a=0;a<3;a++)cyl(x+Math.cos(a*2)*.8,.35,5+Math.sin(a*2)*.8,.08,.7,M.navy)}
+ addObj(box(-12,.7,-2,2,1.4,2,M.white));textSprite('커피 머신',-12,2,-2);
+ target('주문 받기',new THREE.Vector3(0,0,-10),()=>partTimeTask('cafe'));
+ target('커피 머신',new THREE.Vector3(-12,0,-2),()=>partTimeTask('drink'));
+ let npc=makePerson(4,-8,M.pink);textSprite('손님',4,2.7,-8);target('손님',new THREE.Vector3(4,0,-8),()=>customerTask());
+}
+function setupStore(){
+ baseRoom('동글 마트 · 아르바이트');addObj(box(0,.7,-10,14,1.4,2,M.blue));textSprite('계산대',0,2,-10);
+ for(let z=-3;z<=7;z+=5){addObj(box(-7,1,z,2,2,5,M.wood));addObj(box(0,1,z,2,2,5,M.wood));addObj(box(7,1,z,2,2,5,M.wood))}
+ target('계산대',new THREE.Vector3(0,0,-10),()=>partTimeTask('store'));
+ let npc=makePerson(5,-8,M.pink);textSprite('손님',5,2.7,-8);target('손님',new THREE.Vector3(5,0,-8),()=>customerTask());
+}
+function spawnPlayer(){if(player)scene.remove(player);player=makePerson(0,0,M.blue);player.position.set(0,0,12);camera.position.set(0,3,17)}
+function toast(s){let el=document.getElementById('toast');el.textContent=s;el.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display='none',2200)}
+function updateStats(){for(let k of ['stamina','energy','mood']){document.getElementById(k+'N').textContent=Math.round(stats[k]);document.getElementById(k).style.width=stats[k]+'%'}document.getElementById('life').textContent=stats.life;document.getElementById('xp').textContent=xp;document.getElementById('level').textContent=level;document.getElementById('score').textContent=score}
+function reward(points=30,exp=20){score+=points;xp+=exp;if(xp>=level*100){xp-=level*100;level++;toast('레벨 업! Lv.'+level+' 달성!')}stats.energy=clamp(stats.energy-5);stats.stamina=clamp(stats.stamina-3);updateStats()}
+function showDialog(title,body,buttons){taskOpen=true;document.exitPointerLock?.();let d=document.getElementById('dialog');d.innerHTML=`<h2>${title}</h2>${body}<div class="row" style="margin-top:15px">${buttons}</div>`;document.getElementById('overlay').style.display='flex'}
+function closeDialog(){document.getElementById('overlay').style.display='none';taskOpen=false}
+function deskTask(){
+ if(job!=='office')return;
+ let tasks=['메일함에서 오늘의 공지 3개 확인하기','보고서의 제목과 날짜를 확인하기','회의 자료를 팀 폴더에 정리하기','고객 문의에 친절한 답장 보내기'];
+ let t=tasks[Math.floor(Math.random()*tasks.length)];
+ showDialog('💻 오늘의 업무',`<div id="taskBox"><div class="muted">화면 위 지시사항</div><div id="taskText">${t}</div><p>업무 내용을 확인하고 정확하게 완료해 주세요.</p></div><div class="choices"><button onclick="window.completeTask(true)">업무 완료 ✓</button><button class="secondary" onclick="window.completeTask(false)">다시 확인하기</button></div>`,`<button class="secondary" onclick="window.closeDialog()">자리에서 일어나기</button>`);
+}
+window.completeTask=(ok)=>{if(ok){deskDone++;reward(35,25);toast('업무 완료! 잘했어요.');}else{stats.mood=clamp(stats.mood-5);updateStats();toast('지시사항을 다시 확인해 보세요.')}closeDialog()};
+function printer(){if(job!=='office')return;printed=true;reward(8,5);showDialog('🖨️ 문서 출력',`<p>결재가 필요한 문서가 출력되었습니다.</p><p>투명한 안내 화살표를 따라 팀장님에게 전달해 주세요.</p>`,`<button onclick="window.deliver()">문서 들고 가기</button><button class="secondary" onclick="window.closeDialog()">나중에</button>`)}
+window.deliver=()=>{closeDialog();toast('팀장님 쪽으로 이동해 E를 눌러 전달하세요!')};
+function bossTalk(){if(!printed){toast('팀장님: 결재할 문서가 있으면 프린터에서 출력해 오세요.');return}printed=false;reward(45,35);showDialog('📄 결재 완료!',`<p>팀장님이 문서를 확인하고 결재했습니다.</p><p>수고했어요, 신입사원!</p>`,`<button onclick="window.closeDialog()">확인</button>`)}
+function partTimeTask(type){
+ let title,desc,opts,correct;
+ if(type==='cafe'){title='🧾 상품 계산';desc='아메리카노 2잔(각 3,000원), 쿠키 1개(2,000원)입니다. 총 금액은?';opts=['5,000원','8,000원','9,000원'];correct=1}
+ else if(type==='drink'){title='🥤 음료 제조';desc='손님이 아이스 라테를 주문했어요. 올바른 순서를 골라보세요.';opts=['컵 → 얼음 → 우유 → 에스프레소','에스프레소 → 컵 버리기','얼음만 담아 전달'];correct=0}
+ else{title='🛒 상품 계산';desc='상품 바코드를 확인하고 정확한 금액을 안내하세요. 합계 7,500원입니다.';opts=['7,000원','7,500원','8,500원'];correct=1}
+ showDialog(title,`<div id="taskBox">${desc}</div><div class="choices">${opts.map((o,i)=>`<button onclick="window.answerPart(${i},${correct})">${o}</button>`).join('')}</div>`,`<button class="secondary" onclick="window.closeDialog()">취소</button>`)
+}
+window.answerPart=(a,c)=>{if(a===c){reward(30,20);toast('정확해요! 손님이 만족했습니다.')}else{stats.mood=clamp(stats.mood-8);updateStats();toast('아쉬워요. 다음에는 더 꼼꼼히!')}closeDialog()};
+function customerTask(){showDialog('😤 손님 응대',`<p>손님이 주문이 늦다며 화를 내고 있어요. 어떻게 대처할까요?</p><div class="choices"><button onclick="window.customer(0)">차분히 사과하고 상황 설명</button><button onclick="window.customer(1)">매니저에게 도움 요청</button><button onclick="window.customer(2)">함께 언성을 높이기</button></div>`,`<button class="secondary" onclick="window.closeDialog()">잠시 후 응대</button>`)}
+window.customer=(n)=>{if(n<2){reward(25,18);toast(n===0?'침착한 응대! 손님이 진정했어요.':'도움을 요청해 문제를 해결했어요.')}else{stats.mood=clamp(stats.mood-15);updateStats();toast('상황이 더 어려워졌어요. 침착하게 대응해 봐요.')}closeDialog()};
+function urgent(){let seq=Array.from({length:5},()=>['↑','↓','←','→'][Math.floor(Math.random()*4)]);let idx=0;showDialog('🚨 긴급 업무! 리듬 챌린지',`<p>화면에 나오는 방향키를 순서대로 눌러 주세요!</p><div id="taskText" style="font-size:32px;letter-spacing:10px">${seq.join(' ')}</div><div id="progress"><div id="prog"></div></div><p id="rhythmMsg">첫 번째 방향키를 입력하세요.</p>`,`<button class="secondary" onclick="window.closeDialog()">포기하기</button>`);let handler=(e)=>{let m={'ArrowUp':'↑','ArrowDown':'↓','ArrowLeft':'←','ArrowRight':'→'};if(!m[e.key])return;e.preventDefault();if(m[e.key]===seq[idx]){idx++;document.getElementById('prog').style.width=(idx/seq.length*100)+'%';if(idx===seq.length){window.removeEventListener('keydown',handler);closeDialog();reward(100,60);toast('긴급 업무 대성공! 보너스 점수 +100!')}}else{idx=0;document.getElementById('prog').style.width='0%';document.getElementById('rhythmMsg').textContent='앗! 처음부터 다시 도전해요.'}};window.addEventListener('keydown',handler)}
+function rest(kind){if(kind==='sleep'){stats.stamina=100;stats.energy=100;stats.mood=100;toast('푹 잤어요! 모든 컨디션이 회복됐습니다.')}if(kind==='food'){stats.stamina=clamp(stats.stamina+25);stats.energy=clamp(stats.energy+30);toast('든든하게 식사했어요!')}if(kind==='fun'){stats.mood=clamp(stats.mood+35);stats.energy=clamp(stats.energy+10);toast('즐거운 여가 시간!')}updateStats()}
+function evening(){showDialog('🌆 저녁이 되었어요',`<p>오늘 하루도 수고했어요. 다음 행동을 선택해 주세요.</p>`,`<button onclick="window.overtime()">자발적 야근 (+점수)</button><button onclick="window.rest('food');window.closeDialog()">식사하기</button><button onclick="window.rest('fun');window.closeDialog()">여가 생활</button><button class="secondary" onclick="window.rest('sleep');window.closeDialog()">집에 가서 잠자기</button>`)}
+window.overtime=()=>{closeDialog();urgent();let old=window.completeTask;toast('야근 긴급 업무에 도전합니다! 성공하면 추가 보상!')};
+window.rest=rest;window.closeDialog=closeDialog;
+function startGame(){job=document.querySelector('.card.selected')?.dataset.job||'office';document.getElementById('overlay').style.display='none';started=true;job==='office'?setupOffice():job==='cafe'?setupCafe():setupStore();spawnPlayer();updateStats();toast(job==='office'?'신입사원 정성훈님, 사원증과 내 책상을 확인하세요!':'첫 근무가 시작됐어요!')}
+document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{document.querySelectorAll('.card').forEach(x=>x.classList.remove('selected'));c.classList.add('selected')});
+document.getElementById('start').onclick=startGame;
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&started&&!taskOpen&&near){near.fn()}if(e.key==='Escape'&&taskOpen){}});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('click',()=>{if(started&&!taskOpen)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.0025;pitch=Math.max(-.25,Math.min(.45,pitch-e.movementY*.002));}});
+function animate(){
+ requestAnimationFrame(animate);let dt=Math.min(clock?((performance.now()-clock)/1000):.016,.05);clock=performance.now();
+ if(started&&player&&!taskOpen){
+  let forward=(keys.w?1:0)-(keys.s?1:0),side=(keys.d?1:0)-(keys.a?1:0);let len=Math.hypot(forward,side)||1;forward/=len;side/=len;
+  let speed=keys.shift?7:4.5;let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
+  player.position.x=Math.max(-15,Math.min(15,player.position.x+dx));player.position.z=Math.max(-15,Math.min(15,player.position.z+dz));
+  if(forward||side){player.rotation.y=Math.atan2(dx,dz);stats.stamina=clamp(stats.stamina-dt*.55)}
+  let desired=new THREE.Vector3(player.position.x-Math.sin(yaw)*6,player.position.y+3.2+pitch*2,player.position.z-Math.cos(yaw)*6);camera.position.lerp(desired,.16);camera.lookAt(player.position.x,player.position.y+1.3,player.position.z);
+  near=null;let best=2.8;for(let t of targets){let d=player.position.distanceTo(t.pos);if(d<best){best=d;near=t}}document.getElementById('hint').textContent=near?`E 키 · ${near.name}`:'WASD 이동 · 마우스 시점 · 가까이 다가가 E';
+  if(keys[' ']){player.position.y=.35}else if(player.position.y>.02)player.position.y=Math.max(0,player.position.y-dt*2);
+  if(stats.stamina<5&&Math.random()<.003){stats.life=Math.max(0,stats.life-1);stats.stamina=30;updateStats();toast('체력이 바닥났어요. 잠시 쉬어 주세요!')}
+ }
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
